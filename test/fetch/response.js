@@ -318,6 +318,18 @@ test('cached-source body fast path matches the stream path on edge cases', async
     buf.buffer.transfer()
     t.assert.strictEqual(await new Response(buf).text(), '')
   }
+
+  // 6) After `text()`, `response.body` must report the same locked +
+  //    disturbed state the spec path leaves behind. Node's built-in fetch
+  //    (stream path) makes the body stream locked and disturbed inside
+  //    fullyReadBody; the cached-source body never materialises the stream,
+  //    so `_markConsumed` has to materialise a stand-in whose `getReader()`
+  //    throws "already locked". A regression here was the one behaviour
+  //    @bardrop flagged on the previous PR iteration.
+  const r4 = new Response('hello')
+  await r4.text()
+  t.assert.strictEqual(r4.body.locked, true)
+  t.assert.throws(() => r4.body.getReader(), TypeError)
 })
 
 test('clone body garbage collection', async (t) => {
